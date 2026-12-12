@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEON CIRCUIT — circuit-board maze</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #020a07; color: #d8ffe9; font-family: system-ui, sans-serif;
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    padding: 10px 14px; background-image: radial-gradient(circle at 50% 0%, #0a2e22 0, #020a07 60%); }
+  header { width: 1240px; max-width: 100%; display: flex; align-items: baseline; gap: 18px; }
+  h1 { font-size: 34px; letter-spacing: 3px; color: #2ee6a8;
+    text-shadow: 0 0 14px rgba(46,230,168,.75), 0 0 34px rgba(46,230,168,.35); }
+  h1 .pink { color: #ff3df2; text-shadow: 0 0 14px rgba(255,61,242,.8); }
+  .tag { color: #7fbfa3; font-size: 15px; }
+  #hud { width: 1240px; max-width: 100%; display: flex; gap: 10px; align-items: center;
+    margin: 8px 0; flex-wrap: wrap; }
+  .chip { background: #071f16; border: 2px solid #1d7a52; border-radius: 10px;
+    padding: 6px 14px; font-size: 19px; font-weight: 800; letter-spacing: 1px; white-space: nowrap; }
+  #hud-level { color: #2ee6a8; } #hud-time { color: #ffe94a; }
+  #hud-steps { color: #d8ffe9; } #hud-cells { color: #37e0ff; }
+  #charge-wrap { flex: 1; min-width: 220px; background: #071f16; border: 2px solid #1d7a52;
+    border-radius: 10px; padding: 5px 12px; display: flex; align-items: center; gap: 10px; }
+  #hud-charge-num { font-size: 18px; font-weight: 800; color: #37e0ff; white-space: nowrap; }
+  #charge-track { flex: 1; height: 16px; background: #03100b; border-radius: 8px; overflow: hidden;
+    border: 1px solid #123f2e; }
+  #charge-fill { height: 100%; width: 62%; background: #37e0ff; border-radius: 8px;
+    box-shadow: 0 0 12px rgba(55,224,255,.8); transition: width .2s; }
+  main { width: 1240px; max-width: 100%; display: flex; gap: 14px; align-items: stretch; }
+  #stage { position: relative; flex: none; }
+  #board { display: block; border-radius: 14px; box-shadow: 0 0 34px rgba(46,230,168,.28);
+    cursor: pointer; }
+  aside { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 250px; }
+  .panel { background: #04140f; border: 2px solid #123f2e; border-radius: 14px; padding: 10px 14px; }
+  .panel h2 { font-size: 17px; letter-spacing: 2px; color: #2ee6a8; margin-bottom: 6px; }
+  #minimap { display: block; width: 100%; border-radius: 8px; }
+  #map-progress { font-size: 16px; font-weight: 800; color: #ffe94a; margin-top: 6px; letter-spacing: 1px; }
+  .legend { font-size: 15.5px; line-height: 1.55; color: #b9ecd2; }
+  .legend b { color: #fff; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 7px;
+    vertical-align: -1px; }
+  #message { width: 1240px; max-width: 100%; margin-top: 9px; font-size: 20px; font-weight: 800;
+    color: #ffe94a; text-align: center; min-height: 26px; text-shadow: 0 0 10px rgba(255,233,74,.4); }
+  .controls { color: #7fbfa3; font-size: 14.5px; text-align: center; margin-top: 3px; }
+  #overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(2,16,11,.62); border-radius: 14px; }
+  #overlay.show { display: flex; }
+  .card { background: #04140f; border: 3px solid #ff3df2; border-radius: 18px; padding: 28px 42px;
+    text-align: center; box-shadow: 0 0 44px rgba(255,61,242,.55); }
+  #overlay-title { font-size: 40px; color: #ff3df2; letter-spacing: 1px;
+    text-shadow: 0 0 18px rgba(255,61,242,.8); }
+  #overlay-stats { font-size: 21px; font-weight: 700; margin: 12px 0 8px; color: #d8ffe9; }
+  #overlay-next { font-size: 17px; color: #ffe94a; font-weight: 800; }
+</style>
+</head>
+<body>
+<header>
+  <h1>NEON <span class="pink">CIRCUIT</span></h1>
+  <div class="tag">Route the chip through the board — bank charge cells, dodge laser gates, reach the DATA CORE.</div>
+</header>
+<div id="hud">
+  <div class="chip" id="hud-level">LEVEL 1/6</div>
+  <div class="chip" id="hud-time">TIME 00:00</div>
+  <div class="chip" id="hud-steps">STEPS 0</div>
+  <div class="chip" id="hud-cells">CELLS 0/3</div>
+  <div id="charge-wrap"><span id="hud-charge-num">CHARGE 62%</span>
+    <div id="charge-track"><div id="charge-fill"></div></div></div>
+</div>
+<main>
+  <div id="stage">
+    <canvas id="board" width="920" height="540"></canvas>
+    <div id="overlay"><div class="card">
+      <div id="overlay-title">DATA CORE REACHED!</div>
+      <div id="overlay-stats"></div>
+      <div id="overlay-next"></div>
+    </div></div>
+  </div>
+  <aside>
+    <div class="panel">
+      <h2>SCHEMATIC MAP</h2>
+      <canvas id="minimap" width="300" height="196"></canvas>
+      <div id="map-progress">SCHEMATIC 0% MAPPED</div>
+    </div>
+    <div class="panel legend">
+      <h2>BOARD LEGEND</h2>
+      <div><span class="dot" style="background:#ffe94a"></span><b>You</b> — the roaming chip</div>
+      <div><span class="dot" style="background:#ff3df2"></span><b>EXIT</b> — DATA CORE (needs all cells)</div>
+      <div><span class="dot" style="background:#37e0ff"></span><b>Charge cell</b> — +26 charge, powers core</div>
+      <div><span class="dot" style="background:#ff3355"></span><b>Laser gate</b> — cycles on/off, zap = -12</div>
+      <div><span class="dot" style="background:#ffb020"></span><b>Overclock pad</b> — speed boost</div>
+      <div><span class="dot" style="background:#ff7a1a"></span><b>Short circuit</b> — dead end, -16 charge</div>
+    </div>
+  </aside>
+</main>
+<div id="message"></div>
+<div class="controls">Move: WASD / arrow keys / click a trace to route there · R restart board · ENTER next board · Charge drains over time — wrong turns cost power!</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
